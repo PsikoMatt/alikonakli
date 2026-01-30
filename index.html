@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Excel Kelime Ezberleme Sistemi</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #3498db; --success: #27ae60; }
+        body { font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; background-color: #f4f7f6; min-height: 100vh; margin: 0; padding: 20px; }
+        
+        .upload-section { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        
+        /* Kart Tasarımı */
+        .card-container { width: 350px; height: 220px; perspective: 1000px; cursor: pointer; display: none; }
+        .card-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.6s; transform-style: preserve-3d; }
+        .card-inner.is-flipped { transform: rotateY(180deg); }
+        .card-front, .card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 28px; font-weight: bold; border-radius: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); padding: 20px; box-sizing: border-box; }
+        
+        .card-front { background: linear-gradient(135deg, #6dd5ed, #2193b0); color: white; }
+        .card-back { background: linear-gradient(135deg, #a8ff78, #78ffd6); color: #2c3e50; transform: rotateY(180deg); }
+
+        .controls { margin-top: 30px; display: none; gap: 10px; }
+        button { padding: 12px 25px; font-size: 16px; cursor: pointer; border: none; border-radius: 8px; background-color: var(--primary); color: white; transition: 0.3s; }
+        button:hover { opacity: 0.9; transform: translateY(-2px); }
+        .info { margin-top: 15px; color: #666; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <h2>Kelime Ezberleme Kartları</h2>
+
+    <div class="upload-section">
+        <input type="file" id="excel-file" accept=".xlsx, .xls" />
+        <p class="info">Excel: 1. Sütun İngilizce, 2. Sütun Türkçe olmalı.</p>
+    </div>
+
+    <div class="card-container" id="container" onclick="flipCard()">
+        <div class="card-inner" id="card">
+            <div class="card-front" id="front">Yükleniyor...</div>
+            <div class="card-back" id="back">Yükleniyor...</div>
+        </div>
+    </div>
+
+    <div class="controls" id="controls">
+        <button onclick="prevCard()">Geri</button>
+        <button onclick="shuffle()">Karıştır</button>
+        <button onclick="nextCard()">İleri</button>
+    </div>
+
+    <script>
+        let words = [];
+        let currentIndex = 0;
+
+        // Dosya Seçme İşlemi
+        document.getElementById('excel-file').addEventListener('change', function(e) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                
+                // Excel'i diziye çevir (Header: 1 sütunları index ile almamızı sağlar)
+                const jsonData = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+                
+                // Veriyi temizle ve formata sok (Boş satırları atla)
+                words = jsonData.filter(row => row[0] && row[1]).map(row => ({
+                    eng: row[0],
+                    tr: row[1]
+                }));
+
+                if(words.length > 0) {
+                    document.getElementById('container').style.display = 'block';
+                    document.getElementById('controls').style.display = 'flex';
+                    currentIndex = 0;
+                    updateCard();
+                } else {
+                    alert("Excel dosyasında kelime bulunamadı!");
+                }
+            };
+            reader.readAsArrayBuffer(e.target.files[0]);
+        });
+
+        function updateCard() {
+            const cardInner = document.getElementById('card');
+            cardInner.classList.remove('is-flipped');
+            
+            // Animasyonla uyumlu olması için kısa bir gecikme
+            setTimeout(() => {
+                document.getElementById('front').textContent = words[currentIndex].eng;
+                document.getElementById('back').textContent = words[currentIndex].tr;
+            }, 150);
+        }
+
+        function flipCard() { document.getElementById('card').classList.toggle('is-flipped'); }
+        function nextCard() { currentIndex = (currentIndex + 1) % words.length; updateCard(); }
+        function prevCard() { currentIndex = (currentIndex - 1 + words.length) % words.length; updateCard(); }
+        function shuffle() { 
+            words.sort(() => Math.random() - 0.5); 
+            currentIndex = 0; 
+            updateCard(); 
+        }
+    </script>
+</body>
+</html>
